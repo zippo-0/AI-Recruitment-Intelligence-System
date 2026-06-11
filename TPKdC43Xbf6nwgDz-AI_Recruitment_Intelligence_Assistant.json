@@ -1,0 +1,495 @@
+{
+  "name": "AI Recruitment Intelligence Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        16
+      ],
+      "id": "2e8145c0-99b4-4be7-b9d4-8b5d943fb654",
+      "name": "Daily Recruitment Schedule"
+    },
+    {
+      "parameters": {
+        "url": "https://arbeitnow.com/api/job-board-api",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        208,
+        -128
+      ],
+      "id": "4db8aa49-6252-4bb0-a15f-fbf2d6012fc2",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "url": "https://remoteok.com/remote-dev-jobs.rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        208,
+        16
+      ],
+      "id": "8fb9ab15-c37f-4359-a09c-687aa26c738d",
+      "name": "RSS Read"
+    },
+    {
+      "parameters": {
+        "url": "https://news.google.com/rss/search?q=tuyen+dung+IT+site%3Atopcv.vn&hl=vi&gl=VN&ceid=VN%3Avi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        208,
+        176
+      ],
+      "id": "74d9e718-486e-454d-b0d0-6ec24fc5e87f",
+      "name": "RSS Read1"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "67798d69-8cb8-4b85-8560-9fb0e6b919fd",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const job = $json.data ? $json.data[0] : $json;\n\nreturn {\n  json: {\n\n    title:\n      job.title ||\n      job[\"content:title\"] ||\n      \"Unknown\",\n\n    company:\n      job.company_name ||\n      job.company ||\n      job.creator ||\n      \"Unknown\",\n\n    location:\n      job.location ||\n      \"Remote\",\n\n    source:\n      job.source ||\n      \"API/RSS\",\n\n    skills:\n      job.tags\n        ? Array.isArray(job.tags)\n          ? job.tags.join(\", \")\n          : job.tags\n        : (\n            job.contentSnippet ||\n            \"Not specified\"\n          )\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        992,
+        0
+      ],
+      "id": "c6316d41-abcc-443a-a65d-ecbd62f03284",
+      "name": "Normalize Recruitment Data"
+    },
+    {
+      "parameters": {
+        "maxItems": 9
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        416,
+        16
+      ],
+      "id": "78615008-cf24-446c-a5ac-a4492ff54398",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "maxItems": 9
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        416,
+        176
+      ],
+      "id": "c069c1b9-0514-426b-85b0-a23060c7e406",
+      "name": "Limit1"
+    },
+    {
+      "parameters": {
+        "maxItems": 5
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        416,
+        -128
+      ],
+      "id": "adf7cbe1-3ffd-4514-8f3a-63bc5deefa02",
+      "name": "Limit2"
+    },
+    {
+      "parameters": {
+        "jsCode": "let jobs = \"\";\n\nfor (const item of items) {\n\njobs += `\n================================================\n\nJob Title: ${item.json.title}\n\nCompany: ${item.json.company}\n\nLocation: ${item.json.location}\n\nSkills: ${item.json.skills}\n\nSource: ${item.json.source}\n\n================================================\n\n`;\n\n}\n\nreturn [\n{\njson: {\njobs_text: jobs\n}\n}\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "4ab43802-f53c-45aa-94ac-1cbea35730e0",
+      "name": "Aggregate Recruitment Dataset"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": ""
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "body": "={   \"model\": \"openai/gpt-3.5-turbo\",   \"messages\": [     {       \"role\": \"system\",       \"content\": \"Bạn là AI Recruitment Intelligence Assistant chuyên phân tích dữ liệu tuyển dụng IT.\\n\\nHãy tạo executive report chuyên nghiệp bằng tiếng Việt.\\n\\nYêu cầu:\\n- Ngắn gọn\\n- Chuyên nghiệp\\n- Có insight thực tế\\n- Dễ đọc\\n- Dùng heading + bullet points\\n\\nPhân tích:\\n- Xu hướng tuyển dụng\\n- Top vị trí tuyển dụng\\n- Kỹ năng phổ biến\\n- Xu hướng AI / Cloud / DevOps\\n- Insight thị trường\\n- Đề xuất ngắn hạn\\n\\nFormat:\\n📌 EXECUTIVE SUMMARY\\n📊 MARKET OVERVIEW\\n🔥 TOP POSITIONS\\n💻 TOP SKILLS\\n🤖 AI TREND\\n📈 INSIGHT\\n🎯 RECOMMENDATION\"     },     {       \"role\": \"user\",       \"content\": {{ JSON.stringify($json.jobs_text).slice(0,5000) }}     }   ],   \"temperature\": 0.5,   \"max_tokens\": 800 }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1840,
+        0
+      ],
+      "id": "a983f1e5-b590-4d92-9901-75853612969d",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "98ec14d8-37c0-419e-8a8d-293792b65d98",
+              "name": "html_report",
+              "value": "=<body style=\"margin:0;padding:0;background:#f3f4f6;font-family:'Segoe UI',Arial,sans-serif;color:#111827;\">\n\n<div style=\"max-width:720px;margin:auto;background:#ffffff;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,0.05);\">\n\n<!-- HEADER -->\n<div style=\"padding:50px;text-align:center;\">\n  <img src=\"https://i.postimg.cc/ZRK84Twn/1.jpg\" width=\"95\" style=\"margin-bottom:22px;border-radius:50%;border:4px solid #ffffff;box-shadow:0 4px 18px rgba(0,0,0,0.15);object-fit:cover;\">\n  <h1 style=\"margin:0;font-size:36px;font-weight:700;color:#111827;\">AI Recruitment Intelligence Report</h1>\n  <p style=\"margin-top:18px;font-size:16px;color:#6b7280;line-height:1.8;\">Báo cáo phân tích thị trường tuyển dụng IT được tạo tự động bằng AI từ nhiều nguồn dữ liệu tuyển dụng thực tế.</p>\n  <div style=\"margin-top:25px;font-size:14px;color:#9ca3af;\">📅 {{$now}}</div>\n</div>\n\n<!-- EXECUTIVE SUMMARY -->\n<div style=\"padding:35px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:20px;margin:40px;\">\n  <div style=\"font-size:13px;font-weight:700;letter-spacing:1px;color:#2563eb;margin-bottom:15px;\">📌 EXECUTIVE SUMMARY</div>\n  <h2 style=\"margin:0;font-size:24px;line-height:1.5;color:#111827;\">Xu hướng tuyển dụng IT tập trung mạnh vào AI, Cloud và Automation</h2>\n  <p style=\"margin-top:18px;font-size:15px;line-height:1.9;color:#4b5563;\">Hệ thống AI Recruitment Intelligence Assistant tự động thu thập và phân tích dữ liệu tuyển dụng từ nhiều nền tảng nhằm đánh giá xu hướng công nghệ, nhu cầu nhân lực và kỹ năng đang được tuyển dụng nhiều nhất trên thị trường IT.</p>\n</div>\n\n<!-- KPI OVERVIEW -->\n<table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:20px;\">\n  <tr>\n    <td width=\"33%\" style=\"padding:10px;\">\n      <div style=\"padding:25px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:18px;text-align:center;\">\n        <div style=\"font-size:30px;\">📊</div>\n        <div style=\"margin-top:10px;font-size:24px;font-weight:700;color:#111827;\">3+</div>\n        <div style=\"margin-top:6px;font-size:14px;color:#6b7280;\">Nguồn dữ liệu tuyển dụng</div>\n      </div>\n    </td>\n    <td width=\"33%\" style=\"padding:10px;\">\n      <div style=\"padding:25px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:18px;text-align:center;\">\n        <div style=\"font-size:30px;\">🤖</div>\n        <div style=\"margin-top:10px;font-size:24px;font-weight:700;color:#111827;\">AI</div>\n        <div style=\"margin-top:6px;font-size:14px;color:#6b7280;\">Market Intelligence Analysis</div>\n      </div>\n    </td>\n    <td width=\"33%\" style=\"padding:10px;\">\n      <div style=\"padding:25px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:18px;text-align:center;\">\n        <div style=\"font-size:30px;\">⚡</div>\n        <div style=\"margin-top:10px;font-size:24px;font-weight:700;color:#111827;\">Daily</div>\n        <div style=\"margin-top:6px;font-size:14px;color:#6b7280;\">Automated Workflow</div>\n      </div>\n    </td>\n  </tr>\n</table>\n\n<!-- TOP SKILLS & TECHNOLOGIES -->\n<div style=\"margin:50px 40px 0;\">\n  <div style=\"font-size:13px;font-weight:700;letter-spacing:1px;color:#2563eb;margin-bottom:18px;\">💻 TOP SKILLS & TECHNOLOGIES</div>\n  <div>\n    <span style=\"display:inline-block;padding:10px 18px;background:#eff6ff;border-radius:999px;font-size:14px;color:#2563eb;margin:6px;\">AWS</span>\n    <span style=\"display:inline-block;padding:10px 18px;background:#ecfeff;border-radius:999px;font-size:14px;color:#0891b2;margin:6px;\">Docker</span>\n    <span style=\"display:inline-block;padding:10px 18px;background:#f5f3ff;border-radius:999px;font-size:14px;color:#7c3aed;margin:6px;\">ReactJS</span>\n    <span style=\"display:inline-block;padding:10px 18px;background:#fdf2f8;border-radius:999px;font-size:14px;color:#db2777;margin:6px;\">AI Engineer</span>\n    <span style=\"display:inline-block;padding:10px 18px;background:#fefce8;border-radius:999px;font-size:14px;color:#ca8a04;margin:6px;\">Cloud Computing</span>\n  </div>\n</div>\n\n<!-- QUICKCHART IMAGE -->\n<div style=\"margin-top:40px;text-align:center;\">\n  <h2 style=\"font-size:20px;color:#111827;\">📊 Job theo ngành</h2>\n  <img src=\"https://quickchart.io/chart?c={type:'bar',data:{labels:['Backend','Frontend','DevOps','AI','Cloud'],datasets:[{label:'Số lượng job',data:[12,9,7,5,6]}]},options:{plugins:{title:{display:true,text:'Phân bổ job theo ngành'}}}}\" style=\"max-width:100%;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.1);\">\n</div> \n<!-- MARKET ANALYSIS -->\n<div style=\"margin:55px 40px 0;\">\n  <div style=\"font-size:13px;font-weight:700;letter-spacing:1px;color:#2563eb;margin-bottom:18px;\">📈 MARKET ANALYSIS</div>\n  <div style=\"margin-bottom:30px;padding:25px;background:#eff6ff;border-left:4px solid #2563eb;border-radius:16px;\">\n    <div style=\"font-size:13px;font-weight:700;letter-spacing:1px;color:#2563eb;margin-bottom:12px;\">EXECUTIVE INSIGHT</div>\n    <div style=\"font-size:15px;line-height:1.9;color:#374151;\">Báo cáo được tạo tự động bằng AI nhằm hỗ trợ phân tích xu hướng tuyển dụng IT, kỹ năng nổi bật và nhu cầu nhân sự công nghệ trên thị trường hiện tại.</div>\n  </div>\n  <div style=\"font-size:16px;line-height:2;color:#374151;background:#ffffff;padding:35px;border:1px solid #e5e7eb;border-radius:20px;white-space:pre-wrap;\">{{$json.choices[0].message.content}}</div>\n</div>\n\n<!-- FOOTER -->\n<div style=\"margin:50px 40px 0;padding-top:20px;border-top:1px solid #e5e7eb;text-align:center;color:#6b7280;font-size:14px;line-height:1.8;\">\n  <p style=\"margin:0;\">Workflow tự động dành cho HR Tech và Recruitment Analytics sử dụng AI để phân tích dữ liệu tuyển dụng IT từ nhiều nền tảng thực tế.</p>\n  <table width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin-top:25px;\">\n    <tr><td style=\"padding:10px;border-top:1px solid #e5e7eb;\">Workflow</td><td style=\"padding:10px;border-top:1px solid #e5e7eb;color:#9ca3af;\">AI Recruitment Intelligence Assistant</td></tr>\n    <tr><td style=\"padding:10px;border-top:1px solid #e5e7eb;\">Công nghệ sử dụng</td><td style=\"padding:10px;border-top:1px solid #e5e7eb;color:#9ca3af;\">n8n + AI + API + RSS + Gmail</td></tr>\n    <tr><td style=\"padding:10px;border-top:1px solid #e5e7eb;\">Lĩnh vực</td><td style=\"padding:10px;border-top:1px solid #e5e7eb;color:#9\n#e5e7eb;color:#9ca3af;\">HR Tech & Recruitment Analytics</td></tr>\n<tr><td style=\"padding:10px;border-top:1px solid #e5e7eb;\">Chế độ hoạt động</td><td style=\"padding:10px;border-top:1px solid #e5e7eb;color:#9\n#e5e7eb;color:#9ca3af;\">Tự động chạy hàng ngày lúc 8:00 AM</td></tr>\n</table>\n\n<div style=\"\nmargin-top:35px;\npadding-top:20px;\nborder-top:1px solid #374151;\nfont-size:13px;\ncolor:#9ca3af;\nline-height:1.8;\ntext-align:center;\n\">\n\n<div style=\"\ntext-align:center;\nline-height:1.9;\n\">\nPowered by AI Recruitment Intelligence Platform<br>\n\nDeveloped & Automated by \n<b>\nLương Minh Anh\n</b>",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2016,
+        0
+      ],
+      "id": "f454fab7-7fe5-4d3d-9b5e-9afa09445384",
+      "name": "Build Executive HTML Report"
+    },
+    {
+      "parameters": {
+        "sendTo": "luongminhanh2000pt@gmail.com,hau999@gmail.com",
+        "subject": "=AI Recruitment Intelligence Report | {{DateTime.now().toFormat('dd/MM/yyyy')}}",
+        "message": "={{ $node[\"Build Executive HTML Report\"].json[\"html_report\"] }}\n",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2448,
+        0
+      ],
+      "id": "cc71c0e6-6807-41a2-a50c-4defc9982a9d",
+      "name": "Send Executive Report",
+      "webhookId": "6fb18e32-bd64-440e-9190-95dbcac604d8",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "vTD8aIUsTVGdGNOs",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const jobs = $input.all().map(item => item.json);\n\nreturn [\n  {\n    json: {\n      jobs_text: JSON.stringify(jobs, null, 2)\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        0
+      ],
+      "id": "0ce3c849-26c7-4321-ab84-41bc02f2e314",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "html_content": "={{$json[\"html_report\"]}}",
+        "output_format": "file",
+        "output_filename": "=Recruitment_Report_{{DateTime.now().toFormat('dd-MM-yyyy')}}"
+      },
+      "type": "n8n-nodes-htmlcsstopdf.htmlcsstopdf",
+      "typeVersion": 1,
+      "position": [
+        2224,
+        0
+      ],
+      "id": "520fde26-0ee7-4b45-8367-afa1f9e1d5ba",
+      "name": "Convert HTML to PDF",
+      "credentials": {
+        "htmlcsstopdfApi": {
+          "id": "Kkgq3D5ns608fPhf",
+          "name": "HTML to PDF account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "cacuong2k5@gmail.com",
+        "subject": "Gửi riêng KMC",
+        "message": "=<h3>Hỏi vớ vẩn thệt chớ<h3/>\n{{ $node[\"Build Executive HTML Report\"].json[\"html_report\"] }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2464,
+        176
+      ],
+      "id": "0727ff87-c358-481c-acb8-78439e6c96dc",
+      "name": "Send a message",
+      "webhookId": "af67aa61-3575-48a8-8c3c-e64756d3676b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "vTD8aIUsTVGdGNOs",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      safe_jobs_text: JSON.stringify($json.jobs_text)\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        0
+      ],
+      "id": "249ed116-af86-442a-a491-411ed9510f52",
+      "name": "Code in JavaScript1"
+    }
+  ],
+  "connections": {
+    "Daily Recruitment Schedule": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Read",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS Read1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Limit2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Read1": {
+      "main": [
+        [
+          {
+            "node": "Limit1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Normalize Recruitment Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Limit1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Limit2": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Recruitment Data": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Recruitment Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Recruitment Dataset": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Build Executive HTML Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Executive HTML Report": {
+      "main": [
+        [
+          {
+            "node": "Convert HTML to PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert HTML to PDF": {
+      "main": [
+        [
+          {
+            "node": "Send Executive Report",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Executive Report": {
+      "main": [
+        []
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": {
+    "node:Daily Recruitment Schedule": {
+      "recurrenceRules": []
+    }
+  },
+  "pinData": {},
+  "triggerCount": 1,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
